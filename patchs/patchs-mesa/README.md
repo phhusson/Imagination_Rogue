@@ -24,6 +24,7 @@ The patches are in groups `patchs-*`, one `NN-*` folder per patch series:
 | `patchs-bug-fix/01-subpass-external-deps` | `pvr: Apply render pass dependencies on VK_SUBPASS_EXTERNAL` | A copy after a render pass raced the render: the driver dropped the pass's dependencies on outside work. Fixes the testGpuFwVulkan `second-*` tests. |
 | `patchs-bug-fix/02-layered-load-clears` | `pvr: Defer layered clears when a render loads a layered attachment` | A render-target-array render that loads a layered colour attachment loaded layer 0 into every layer (the background object does not get the layer index). Fixes testGpuFwVulkan `rta` step 3. |
 | `patchs-bug-fix/03-rta-clear-vertex-program` | `pvr: Fix layered clears after the pdsc vertex program conversion` | Regression of main `cb57b7ac78f` ("pvr: convert vertex programs to pdsc"): layered `vkCmdClearAttachments` used the vertex shader without a render-target index and lost `baseArrayLayer`, so every layered clear landed on layer 0. Fixes testGpuFwVulkan `rta` step 1 and the layer-0 wipe in `bigpb-layers`. |
+| `patchs-i9-ge8100/01-device-info` | `pvr: Add GE8100 (22.49.21.16) device info` | Add the device-info entry for the PowerVR GE8100 (K-Touch i9, MT6739), matching the free firmware's `22.49.21.16` Device Information. |
 
 ## Apply
 

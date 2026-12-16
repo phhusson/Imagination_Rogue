@@ -1,0 +1,83 @@
+From 8057fe9f83c5a6335debf10a6a8836d59c57c175 Mon Sep 17 00:00:00 2001
+From: Pierre-Hugues Husson <phh@phh.me>
+Date: Wed, 16 Dec 2026 15:36:48 +0100
+Subject: [PATCH] drm/imagination: Support MIPS firmware on a 32-bit physical
+ bus
+
+MIPS firmware on a GPU with a 32-bit physical bus (such as the PowerVR
+GE8100, BVNC 22.49.21.16) maps its register bank at the physical
+register base instead of the virtual base used on >32-bit bus cores:
+the MIPS wrapper identifies register-bank transactions by matching the
+top 16 bits of the emitted physical address against REGBANK_BASE_ADDR.
+Configure the wrapper with the physical register base on such cores
+instead of rejecting them, as the vendor driver does.
+
+Also only apply the 63553 workaround (remap 5 for unmapped accesses to
+address 0) on >32-bit bus cores, or on 32-bit cores whose register base
+is 0; the workaround's 36-bit check does not apply there.
+
+Signed-off-by: Pierre-Hugues Husson <phh@phh.me>
+---
+ drivers/gpu/drm/imagination/pvr_fw_mips.c | 39 +++++++++++++++--------
+ 1 file changed, 25 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/gpu/drm/imagination/pvr_fw_mips.c b/drivers/gpu/drm/imagination/pvr_fw_mips.c
+index 6914fc4..4b2feef 100644
+--- a/drivers/gpu/drm/imagination/pvr_fw_mips.c
++++ b/drivers/gpu/drm/imagination/pvr_fw_mips.c
+@@ -105,14 +105,23 @@ pvr_mips_wrapper_init(struct pvr_device *pvr_dev)
+ 	if (WARN_ON(err))
+ 		return err;
+ 
+-	/* Currently MIPS FW only supported with physical bus width > 32 bits. */
+-	if (WARN_ON(phys_bus_width <= 32))
+-		return -EINVAL;
+-
+-	pvr_cr_write32(pvr_dev, ROGUE_CR_MIPS_WRAPPER_CONFIG,
+-		       (ROGUE_MIPSFW_REGISTERS_VIRTUAL_BASE >>
+-			ROGUE_MIPSFW_WRAPPER_CONFIG_REGBANK_ADDR_ALIGN) |
+-		       ROGUE_CR_MIPS_WRAPPER_CONFIG_BOOT_ISA_MODE_MICROMIPS);
++	/*
++	 * The wrapper identifies register-bank transactions by the top 16
++	 * bits of the physical address emitted by the MIPS. With a physical
++	 * bus wider than 32 bits the firmware maps the register bank at its
++	 * virtual base; with a 32-bit bus it maps it at the physical base
++	 * (as the vendor driver does), so configure the physical base then.
++	 */
++	if (phys_bus_width <= 32)
++		pvr_cr_write32(pvr_dev, ROGUE_CR_MIPS_WRAPPER_CONFIG,
++			       (pvr_dev->regs_resource->start >>
++				ROGUE_MIPSFW_WRAPPER_CONFIG_REGBANK_ADDR_ALIGN) |
++			       ROGUE_CR_MIPS_WRAPPER_CONFIG_BOOT_ISA_MODE_MICROMIPS);
++	else
++		pvr_cr_write32(pvr_dev, ROGUE_CR_MIPS_WRAPPER_CONFIG,
++			       (ROGUE_MIPSFW_REGISTERS_VIRTUAL_BASE >>
++				ROGUE_MIPSFW_WRAPPER_CONFIG_REGBANK_ADDR_ALIGN) |
++			       ROGUE_CR_MIPS_WRAPPER_CONFIG_BOOT_ISA_MODE_MICROMIPS);
+ 
+ 	/* Configure remap for boot code, boot data and exceptions code areas. */
+ 	pvr_cr_write64(pvr_dev, ROGUE_CR_MIPS_ADDR_REMAP1_CONFIG1,
+@@ -122,12 +131,14 @@ pvr_mips_wrapper_init(struct pvr_device *pvr_dev)
+ 		       (mips_data->boot_code_dma_addr &
+ 			~ROGUE_CR_MIPS_ADDR_REMAP1_CONFIG2_ADDR_OUT_CLRMSK) | remap_settings);
+ 
+-	if (PVR_HAS_QUIRK(pvr_dev, 63553)) {
+-		/*
+-		 * WA always required on 36 bit cores, to avoid continuous unmapped memory accesses
+-		 * to address 0x0.
+-		 */
+-		WARN_ON(phys_bus_width != 36);
++	/*
++	 * WA always required on minimum-36-bit cores, to avoid continuous
++	 * unmapped memory accesses to address 0x0. On a 32-bit bus core it
++	 * is only required when address 0 is not a valid device address
++	 * (register base at 0).
++	 */
++	if (PVR_HAS_QUIRK(pvr_dev, 63553) &&
++	    (phys_bus_width > 32 || pvr_dev->regs_resource->start == 0)) {
+ 
+ 		pvr_cr_write64(pvr_dev, ROGUE_CR_MIPS_ADDR_REMAP5_CONFIG1,
+ 			       ROGUE_CR_MIPS_ADDR_REMAP5_CONFIG1_MODE_ENABLE_EN);
+-- 
+2.53.0
+

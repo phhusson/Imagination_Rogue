@@ -1,0 +1,51 @@
+From 64cb735a060323344306831feb22a52e68a0b2fc Mon Sep 17 00:00:00 2001
+From: Pierre-Hugues Husson <phh@phh.me>
+Date: Wed, 16 Dec 2026 15:36:48 +0100
+Subject: [PATCH] drm/imagination: Add GE8100 (22.49.21.16) as experimental
+
+The PowerVR GE8100 (BVNC 22.49.21.16) is a Rogue Series8XE GPU found in
+MediaTek MT6739 SoCs. It is supported by the free MIPS firmware for this
+BVNC; list it as experimental so the driver binds when exp_hw_support
+is set, and declare the firmware file it requests.
+
+Signed-off-by: Pierre-Hugues Husson <phh@phh.me>
+---
+ drivers/gpu/drm/imagination/pvr_device.c | 1 +
+ drivers/gpu/drm/imagination/pvr_drv.c    | 2 ++
+ 2 files changed, 3 insertions(+)
+
+diff --git a/drivers/gpu/drm/imagination/pvr_device.c b/drivers/gpu/drm/imagination/pvr_device.c
+index 22956ef..422eeef 100644
+--- a/drivers/gpu/drm/imagination/pvr_device.c
++++ b/drivers/gpu/drm/imagination/pvr_device.c
+@@ -535,6 +535,7 @@ pvr_gpu_support_level(const struct pvr_gpu_id *gpu_id)
+ 	case PVR_PACKED_BVNC(36, 53, 104, 796):
+ 		return PVR_GPU_SUPPORTED;
+ 
++	case PVR_PACKED_BVNC(22, 49, 21, 16):
+ 	case PVR_PACKED_BVNC(36, 29, 52, 182):
+ 	case PVR_PACKED_BVNC(36, 56, 104, 183):
+ 		return PVR_GPU_EXPERIMENTAL;
+diff --git a/drivers/gpu/drm/imagination/pvr_drv.c b/drivers/gpu/drm/imagination/pvr_drv.c
+index 90bb998..ab1d96d 100644
+--- a/drivers/gpu/drm/imagination/pvr_drv.c
++++ b/drivers/gpu/drm/imagination/pvr_drv.c
+@@ -48,6 +48,7 @@
+  * * BXM-4-64 MC1 (36.52.104.182)
+  * * BXM-4-64 MC1 (36.56.104.183) (experimental)
+  * * BXS-4-64 MC1 (36.53.104.796)
++ * * GE8100 (22.49.21.16) (experimental)
+  */
+ 
+ /**
+@@ -1536,6 +1537,7 @@ MODULE_AUTHOR("Imagination Technologies Ltd.");
+ MODULE_DESCRIPTION(PVR_DRIVER_DESC);
+ MODULE_LICENSE("Dual MIT/GPL");
+ MODULE_IMPORT_NS("DMA_BUF");
++MODULE_FIRMWARE("powervr/rogue_22.49.21.16_v1.fw");
+ MODULE_FIRMWARE("powervr/rogue_33.15.11.3_v1.fw");
+ MODULE_FIRMWARE("powervr/rogue_36.29.52.182_v1.fw");
+ MODULE_FIRMWARE("powervr/rogue_36.52.104.182_v1.fw");
+-- 
+2.53.0
+

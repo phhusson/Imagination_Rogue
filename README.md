@@ -13,6 +13,7 @@ experimental.
 |---|---|---|---|
 | **BXE-2-32** | `36.29.52.182` | SpacemiT K1 | runs on the board (status below) |
 | **BXM-4-64** | `36.56.104.183` | SpacemiT K3 | builds (boot, exception code and GPU unit initialisation written from its specification); not run on a K3 yet |
+| **GE8100** | `22.49.21.16` | MediaTek MT6739 (K-Touch i9) | runs on the board: probe, Vulkan compute and copy jobs, runtime PM suspend/resume (Mesa device info in `patchs/patchs-mesa/patchs-i9-ge8100`, kernel patches in `patchs/patchs-linux/patchs-enable-i9-ge8100`) |
 
 ## Status (BXE-2-32, K1)
 
@@ -57,6 +58,10 @@ The work is split between two teams:
 The clean team never read, ran or disassembled the vendor firmware or the vendor
 driver sources. Gaps in the specification are sent back as questions in
 [docs/questions.md](docs/questions.md).
+
+The GE8100 (`22.49.21.16`) port for the K-Touch i9 was made under a clean-room
+waiver: the vendor DDK and firmware were used as hardware references for this
+older Series8XE core, as noted in `src/bvnc/22.49.21.16/bvnc.h`.
 
 ## Repository layout
 

@@ -1,0 +1,32 @@
+From ba09a94738fd3d685c3dfd56038903da86004578 Mon Sep 17 00:00:00 2001
+From: Pierre-Hugues Husson <phh@phh.me>
+Date: Wed, 16 Dec 2026 15:40:33 +0100
+Subject: [PATCH] drm/imagination: Accept simple parameter format version 1
+
+The PowerVR GE8100 (Rogue Series8XE) uses simple parameter format
+version 1 instead of version 2. The macrotile layout set up here is the
+same for both versions (Mesa only uses the version for the region
+header grouping), so accept both instead of warning on version 1.
+
+Signed-off-by: Pierre-Hugues Husson <phh@phh.me>
+---
+ drivers/gpu/drm/imagination/pvr_hwrt.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/imagination/pvr_hwrt.c b/drivers/gpu/drm/imagination/pvr_hwrt.c
+index 05c68c7..0edeaf4 100644
+--- a/drivers/gpu/drm/imagination/pvr_hwrt.c
++++ b/drivers/gpu/drm/imagination/pvr_hwrt.c
+@@ -254,7 +254,8 @@ hwrt_init_common_fw_structure(struct pvr_file *pvr_file,
+ 		if (WARN_ON(err))
+ 			return err;
+ 
+-		WARN_ON(parameter_format != 2);
++		if (WARN_ON(parameter_format != 1 && parameter_format != 2))
++			return -EINVAL;
+ 
+ 		/*
+ 		 * Set up 16 macrotiles with a multiple of 2x2 tiles per macrotile, which is
+-- 
+2.53.0
+

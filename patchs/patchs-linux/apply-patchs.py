@@ -8,9 +8,10 @@ Order:
   1. patchs-enable-k1-bxe_2_32  (power domain, powervr, DT, defconfig)
   2. patchs-community-k1        (only 05-bpif3-eeprom-mac: MAC from the EEPROM)
   3. patchs-enable-k3-bxm_4_64  (only 04 and 05: powervr BXM-4-64, K3 DT)
-  4. patchs-community-pvr       (DRM_PVR_DEV_QUERY_FW_INFO_GET, UAPI 1.1.0)
-  5. patchs-experimental        (ctx_switch and hcs_deadline_ms parameters)
-  6. patchs-bug-fix             (powervr driver fixes)
+  4. patchs-enable-i9-ge8100    (powervr GE8100 and 32-bit MIPS bus)
+  5. patchs-community-pvr       (DRM_PVR_DEV_QUERY_FW_INFO_GET, UAPI 1.1.0)
+  6. patchs-experimental        (ctx_switch and hcs_deadline_ms parameters)
+  7. patchs-bug-fix             (powervr driver fixes)
 
 The kernel is changed only through patches in these folders, never by hand in
 the tree. Every run recreates the branch from the original base (v7.4-rc4)
@@ -59,6 +60,7 @@ GROUPS = [
     ("patchs-enable-k1-bxe_2_32", None),
     ("patchs-community-k1", ["05-bpif3-eeprom-mac"]),
     ("patchs-enable-k3-bxm_4_64", ["04-pvr-bxm-4-64", "05-k3-gpu-dts"]),
+    ("patchs-enable-i9-ge8100", None),
     ("patchs-community-pvr", None),
     ("patchs-experimental", None),
     ("patchs-bug-fix", None),

@@ -87,7 +87,12 @@ static inline void cr_write64(uint32_t off, uint64_t v)
  */
 static inline void bcast_write32(uint32_t off, uint32_t v)
 {
+#ifdef BVNC_NO_BCAST_BANK
+	/* Single-core GPU whose wrapper does not decode the broadcast bank. */
+	cr_write32(off, v);
+#else
 	*(volatile uint32_t *)(FW_BCAST_VA + off) = v;
+#endif
 }
 
 /**
