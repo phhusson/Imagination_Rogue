@@ -16,6 +16,7 @@
  * - mainline ``pvr_free_list.c``: the host side of grow and reconstruction.
  */
 /**/
+#include "bvnc_seq.h"
 #include "kick.h"
 #include "pm.h"
 
@@ -869,6 +870,7 @@ static void spm_pause_ta(void)
 	if (!cr_poll32(CR_EVENT_STATUS, EV_TA_TERMINATE, EV_TA_TERMINATE, 10000))
 		TRACE(SFID_DBG_2, 0xE0420A40u);
 	cr_write32(CR_EVENT_CLEAR, EV_TA_TERMINATE);
+	bvnc_dm_cache_flush(DM_GEOM);
 	cr_write32(CR_TA_PAUSE, 1);
 	if (!cr_poll32(CR_TA_PAUSE, 1, 0, 10000))
 		TRACE(SFID_DBG_2, 0xE0420CF0u);
@@ -1155,11 +1157,17 @@ void spm_pr_done(void)
 		hw_wr32(hwrt, HWRT_STATE, RTDATA_STATE_KICK_GEOM);
 	pm_select(PM_CTX_GEOM);
 	cr_write32(CR_PM_PR_RESTART_A, 1);
+	if (!cr_poll32(CR_PM_PR_RESTART_A, 1, 0, 10000))
+		TRACE(SFID_DBG_2, 0xE0420290u);
 	cr_write32(CR_PM_PR_RESTART_B, 1);
+	if (!cr_poll32(CR_PM_PR_RESTART_B, 1, 0, 10000))
+		TRACE(SFID_DBG_2, 0xE0420198u);
 #ifdef EXP_PR_FULL_INVAL
 	pm_mmu_inval();         /* SLC + BIF + PM TLB: hung the board in E043 */
 #else
 	cr_write32(CR_PM_TLB_INVAL, 1);
+	if (!cr_poll32(CR_PM_TLB_INVAL, 1, 0, 10000))
+		TRACE(SFID_DBG_2, 0xE04207B0u);
 #endif
 	cr_write32(CR_PM_PR_RESTART_C, 1);
 	if (!cr_poll32(CR_PM_PR_RESTART_C, 1, 0, 10000))

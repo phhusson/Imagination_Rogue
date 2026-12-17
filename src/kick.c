@@ -478,7 +478,9 @@ static bool kick_tq3d(fwaddr_t ctxaddr, struct fwcommoncontext *ctx,
 #ifndef EXP_FRAG_CTRL
 #define EXP_FRAG_CTRL 1
 #endif
+#ifndef BVNC_TQ_CLEAR_0700
 	bcast_write32(CR_FRAG_CTRL_COMMON, EXP_FRAG_CTRL);  /* 1: single-core GPU (spec) */
+#endif
 
 	slot = bif_activate(ctx->fw_mem_context_fw_addr, DM_FRAG);
 	bif_set_index(DM_FRAG, slot);
@@ -492,20 +494,27 @@ static bool kick_tq3d(fwaddr_t ctxaddr, struct fwcommoncontext *ctx,
 	bcast_write32(CR_ISP_BGOBJVALS, r->isp_bgobjvals);
 	bcast_write64(CR_PDS_BGRND0_BASE, r->pds_bgnd0_base);
 	bcast_write64(CR_PDS_BGRND1_BASE, r->pds_bgnd1_base);
+#ifdef BVNC_TQ_CLEAR_0700
+	bcast_write32(0x06B0, 0);
+#endif
 	bcast_write64(CR_PDS_BGRND3_SIZEINFO, r->pds_bgnd3_sizeinfo);
-#ifdef EXP_TQ_FORCE_FAULT
-	fast2d = true;          /* E025: reproduce the E017 address-0 fault on purpose */
+#ifdef BVNC_TQ_CLEAR_0700
+	bcast_write32(0x0700, 0);
+	/* fw.dis:4796 writes CR_ISP_RENDER before FAST_2D regs (.L449) */
+	bcast_write32(CR_ISP_RENDER, r->isp_render);
 #endif
 	if (fast2d) {
 		bcast_write64(CR_ISP_MTILE_BASE, r->isp_mtile_base);
-		bcast_write32(CR_ISP_RGN, r->isp_rgn);
 		bcast_write32(CR_ISP_ZLS_A, 0);
 		bcast_write32(CR_ISP_ZLS_B, 0xE4);
+		bcast_write32(CR_ISP_RGN, r->isp_rgn);
 	}
 	bcast_write32(CR_USC_PIXEL_OUTPUT, r->usc_pixel_output_ctrl);
 	for (uint32_t i = 0; i < 4; i++)
 		bcast_write32(CR_USC_CLEAR0 + 8 * i, r->usc_clear_register[i]);
+#ifndef BVNC_TQ_CLEAR_0700
 	bcast_write32(CR_FRAG_SCREEN, r->frag_screen);
+#endif
 	bcast_write32(CR_ISP_MTILE_SIZE, r->isp_mtile_size);
 	bcast_write32(CR_ISP_RENDER_ORIGIN, r->isp_render_origin);
 	{
@@ -515,29 +524,41 @@ static bool kick_tq3d(fwaddr_t ctxaddr, struct fwcommoncontext *ctx,
 #ifdef EXP_TIF
 		tif = EXP_TIF;          /* E022 experiment */
 #endif
+#ifdef BVNC_TQ_CLEAR_0700
+		bcast_write32(0x8238, 0);
+#endif
 		bcast_write32(CR_ISP_TILES_IN_FLIGHT, tif > BVNC_FEAT_ISP_MAX_TILES_IN_FLIGHT ? BVNC_FEAT_ISP_MAX_TILES_IN_FLIGHT : tif);
 	}
+#ifdef BVNC_TQ_CLEAR_0700
+	bcast_write32(CR_ISP_CTL, r->isp_ctl & ~0x80000u);
+#else
 	bcast_write32(CR_ISP_CTL, r->isp_ctl);
+#endif
 	bcast_write32(CR_ISP_AA, r->isp_aa);
 	if (r->isp_aa & 3) {
 		bcast_write32(CR_ZS_PAIR, 0x88888888);
 		bcast_write32(CR_ZS_PAIR + 4, 0x88888888);
 	}
+#ifdef BVNC_TQ_CLEAR_0700
+	bcast_write64(0x1790, 0);
+#endif
 	bcast_write32(CR_ZS_EXTRA, 0);
 	bcast_write32(CR_ZS_EXTRA + 4, 0);
+#ifdef BVNC_TQ_CLEAR_0700
+	bcast_write32(0x0FA0, 0);
+#endif
 	bcast_write32(CR_EVENT_PIXEL_PDS_INFO, r->event_pixel_pds_info);
 	bcast_write32(CR_EVENT_PIXEL_PDS_CODE, r->event_pixel_pds_code);
 	bcast_write32(CR_EVENT_PIXEL_PDS_DATA, r->event_pixel_pds_data);
+#ifndef BVNC_TQ_CLEAR_0700
 	bcast_write32(CR_TQ_0388, 0);
-	/*
-	 * PBE state = destination surface (spec answer to Q12): two banks,
-	 * WORD0 of render target n -> 0x1510 + 8n, WORD1 -> 0x1550 + 8n, taken
-	 * from consecutive pairs pbe_wordx_mrty[2n], [2n+1]. Only targets 0-2
-	 * (six of the nine entries), whatever the number in use.
-	 */
+#endif
 	for (uint32_t n = 0; n < 3; n++) {
 		bcast_write64(CR_PBE_WORDS + 8 * n, r->pbe_wordx_mrty[2 * n]);
 		bcast_write64(CR_PBE_WORDS + 0x40 + 8 * n, r->pbe_wordx_mrty[2 * n + 1]);
+#ifdef BVNC_TQ_CLEAR_0700
+		bcast_write64(CR_PBE_WORDS + 0x90 + 8 * n, 0);
+#endif
 	}
 	TRACE(SFID_DBG_7, (uint32_t)(r->pbe_wordx_mrty[0] >> 32), (uint32_t)r->pbe_wordx_mrty[0],
 	      (uint32_t)(r->pbe_wordx_mrty[1] >> 32), (uint32_t)r->pbe_wordx_mrty[1],

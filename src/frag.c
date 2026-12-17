@@ -560,6 +560,11 @@ bool kick_frag(fwaddr_t ctxaddr, struct fwcommoncontext *ctx,
 	/* isp_mtile_size; mtile_stride in both halves breaks every render (E039) */
 	bcast_write32(CR_ISP_MTILE_SIZE, rd32(common, COMMON_ISP_MTILE_SIZE));
 	bcast_write32(CR_ISP_RGN, rd32(common, COMMON_RGN_HEADER_SIZE));   /* 19b96b7: rgn_header_size */
+	bcast_write32(0x0700, 1);
+	bcast_write32(0x41C8, 0);
+	bcast_write64(0x0F70, 0);
+	bcast_write64(0x0F78, 0);
+	g.last_irq_ev &= ~EV_PM_3D_MEM_FREE;
 
 	/*
 	 * C. ZS bases (the command's, also in a partial render: Q30), background,
@@ -621,6 +626,7 @@ bool kick_frag(fwaddr_t ctxaddr, struct fwcommoncontext *ctx,
 	resume = frag_csw_resume(ctxaddr, ctx);
 
 	/* E. trace and state, F. trigger */
+	bcast_write32(0x8238, 0);
 	TRACE(SFID_MAIN_120, ctxaddr, cmd_off, hwrt_fw, partial ? 1u : 0u, resume ? 1u : 0u, ctx->pid,
 	      ctx->priority, rd32(cmd, 0), hdr->ext_job_ref, hdr->int_job_ref);
 	if (!partial)
@@ -851,7 +857,7 @@ static bool frag_csw_resume(fwaddr_t ctxaddr, const struct fwcommoncontext *ctx)
 void frag_done(struct dm_state *s)
 {
 	const uint8_t *hwrt = fwptr(s->hwrt);
-	bool freed = cr_read32(CR_DBG_IRQ_LASTEV) & EV_PM_3D_MEM_FREE;
+	bool freed = (g.last_irq_ev & EV_PM_3D_MEM_FREE) != 0;
 
 	for (uint32_t us = 0; !freed && us < PM_3D_MEM_FREE_TIMEOUT_US; us += 10) {
 		if ((freed = cr_read32(CR_EVENT_STATUS) & EV_PM_3D_MEM_FREE))

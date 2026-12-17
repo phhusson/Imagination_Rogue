@@ -165,17 +165,16 @@ bool bvnc_units_init(struct sysinit *si)
 		bcast_write32(defaults2[i].off, defaults2[i].val);
 
 	/*
-	 * 9. TPU filter mode (vendor sequence: 8 when either filter flag
-	 * bit 2 or 3 is set, else 0), the TA perf select bit and the PM
-	 * pause register. The vendor makes no further unit-default writes
-	 * here on this core.
+	 * 9. TPU filter mode: BXE/Vulkan requires mode 8 (or 4 when only
+	 * filter_flags bit 3 is set) even when mainline sysinit leaves
+	 * filter_flags == 0, plus bit 1 and the TA perf / PM pause writes.
 	 */
 	{
 		uint32_t f = si->filter_flags;
-		uint32_t mode = (f & 0xC) ? 8 : 0;
+		uint32_t mode = (!(f & 0x4) && (f & 0x8)) ? 4 : 8;
 		uint64_t perf = cr_read64(0x7610);
 
-		bcast_write32(CR_TPU_FILTER_MODE, mode);
+		bcast_write32(CR_TPU_FILTER_MODE, mode | 2u);
 		bcast_write64(0x7610, perf | 0x8000);
 		bcast_write32(0x02A0, 4);
 	}
@@ -320,28 +319,28 @@ void bvnc_dm_cache_flush(uint32_t dm)
 		return;
 	}
 	static const struct {
-		uint32_t usc, pds, tpu, mcu_dm, f1720, slc;
+		uint32_t usc, mcu_lo, mcu_hi, f1720, slc;
 	} v[3] = {
-		/* geometry (answer to Q19b), fragment/transfer, compute */
-		{ 1, 5, 0x10001, 0x080, 0x27, 2 },
-		{ 2, 3, 0x38001, 0x180, 0x2B, 6 },
-		{ 4, 9, 0x10001, 0x280, 0x33, 8 },
+		/* geometry (TA), fragment/transfer (3D), compute (CDM) per vendor fw */
+		{ 1, 0xC0000000u, 0x065, 0x27, 2 },
+		{ 2, 0xC0000000u, 0x165, 0x2B, 4 },
+		{ 4, 0xC0000000u, 0x265, 0x33, 8 },
 	};
 	uint32_t i = dm == DM_GEOM ? 0 : frag ? 1 : 2;
+	uint32_t tpu;
 
 	bcast_write32(CR_FLUSH_FE, 1);
 	bcast_write32(CR_FLUSH_USC, v[i].usc);
 	cr_poll32(CR_FLUSH_USC, v[i].usc, 0, 10000);
-	bcast_write32(CR_FLUSH_PDS, v[i].pds);
-	cr_poll32(CR_FLUSH_PDS, 1, 0, 10000);
-	bcast_write32(CR_FLUSH_TPU, v[i].tpu);
-	cr_poll32(CR_FLUSH_TPU, 1, 0, 10000);
-	if (frag)
-		bcast_write32(CR_FLUSH_1480, 1);
-	bcast_write32(CR_FLUSH_1488, 1);
-	bcast_write64(CR_MCU_FENCE, (uint64_t)v[i].mcu_dm << 32);
+	bcast_write64(CR_MCU_FENCE, ((uint64_t)v[i].mcu_hi << 32) | v[i].mcu_lo);
 	bcast_write32(CR_FLUSH_1720, v[i].f1720);
 	cr_poll32(CR_FLUSH_1728, 1, 0, 10000);
+
+	/* Series8XE TPU tag cache invalidate: preserve filter mode 0xA while pulsing bit 0 */
+	tpu = cr_read32(CR_TPU_FILTER_MODE) | 0xAu;
+	bcast_write32(CR_TPU_FILTER_MODE, tpu | 1u);
+	bcast_write32(CR_TPU_FILTER_MODE, tpu & ~1u);
+
 	if (dm != DM_CDM)
 		write_barrier();
 	bcast_write32(CR_SLC_CTRL_FLUSH_INVAL, v[i].slc);
@@ -349,15 +348,17 @@ void bvnc_dm_cache_flush(uint32_t dm)
 }
 
 /**
- * Start a TQ_3D: ``ISP_RENDER``, then ``0x0F00 = 1`` as the last write
- * (answer to Q14).
+ * Start a TQ_3D: ``CR[0x0FA0] = 0``, ``CR[0x1500] = 0x80``,
+ * ``ISP_RENDER``, then ``0x0F00 = 1`` as the last write.
  *
  * Args:
  *     isp_render: The ``ISP_RENDER`` value (without the resume bit).
  */
 void bvnc_tq_launch(uint32_t isp_render)
 {
-	bcast_write32(CR_ISP_RENDER, isp_render);
+	(void)isp_render;
+	bcast_write32(0x1500, 0x80);
+	bcast_write32(0x0388, 0);
 	bcast_write32(CR_PIXEL_LAUNCH, 1);      /* last write */
 }
 
@@ -375,9 +376,12 @@ void bvnc_cdm_multicore_ctrl(const struct cmd_compute *cmd)
 	bcast_write32(CR_MULTICORE_COMPUTE_CTRL, (cmd->execute_count << 8) | 1);
 }
 
-/** No end-of-render sync on this core. */
+/** End-of-render sync: poll CR[0x1040] & 0x1f == 0x1f (vendor rgxfw_3d_hwevent). */
 void bvnc_frag_end_sync(uint32_t ev)
 {
+	(void)ev;
+	if (!cr_poll32(0x1040, 0x1Fu, 0x1Fu, 10000))
+		TRACE(SFID_DBG_2, 0xE0431040u);
 }
 
 /** First geometry kick: PM trigger ``0x0258`` and its poll (E043). */
@@ -398,6 +402,13 @@ void bvnc_bif_cat_index(uint32_t dm, uint32_t shift, uint32_t slot)
 {
 	uint32_t lo = cr_read32(CR_BIF_CAT_BASE_INDEX);
 
-	(void)dm;
 	cr_write32(CR_BIF_CAT_BASE_INDEX, (lo & ~(7u << shift)) | (slot << shift));
+	if (dm == DM_FRAG) {
+		uint32_t b0 = cr_read32(0x1318);
+		uint32_t b1 = cr_read32(0x131C);
+		uint32_t v = (slot & 7u);
+		b1 = (b1 & 0xF8F8F8F8u) | v | (v << 8) | (v << 16) | (v << 24);
+		cr_write32(0x1318, b0);
+		cr_write32(0x131C, b1);
+	}
 }

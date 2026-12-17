@@ -226,6 +226,7 @@ void irq_dispatch(uint32_t source)
 		uint32_t ev = cr_read32(CR_EVENT_STATUS);
 
 		g.irq_irqs++;
+		g.last_irq_ev |= ev;
 		cr_write32(CR_DBG_IRQ_IRQ, g.irq_irqs);
 		cr_write32(CR_DBG_IRQ_LASTEV, ev);
 		cr_write32(CR_DBG_INT_CTX, cr_read32(CR_MTS_INTCTX));

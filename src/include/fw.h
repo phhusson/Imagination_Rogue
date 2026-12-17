@@ -194,6 +194,8 @@ struct fw_state {
 	uint32_t timer_irqs, bg_irqs, irq_irqs, spurious_irqs;
 	/** Compute kicks (debug). */
 	uint32_t cdm_kicks;
+	/** Events captured by MTS interrupt task (replaces non-existent CR_DBG_IRQ_LASTEV). */
+	volatile uint32_t last_irq_ev;
 };
 
 extern struct fw_state g;

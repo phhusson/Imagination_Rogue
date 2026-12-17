@@ -53,11 +53,11 @@
 
 /* value features */
 /** Provisional: half the GE8300 value, matching Mesa's GE8100 entry. */
-#define BVNC_FEAT_COMMON_STORE_SIZE_IN_DWORDS        8192
+#define BVNC_FEAT_COMMON_STORE_SIZE_IN_DWORDS        6144
 /** Matches NUM_ISP_IPP_PIPES, as on the BXE-2-32. */
 #define BVNC_FEAT_ISP_MAX_TILES_IN_FLIGHT            2
 /** Provisional: the BXE-2-32 value; confirm against the hardware. */
-#define BVNC_FEAT_MAX_PARTITIONS                     8
+#define BVNC_FEAT_MAX_PARTITIONS                     4
 #define BVNC_FEAT_NUM_CLUSTERS                       1     /* vendor config */
 #define BVNC_FEAT_NUM_ISP_IPP_PIPES                  2     /* vendor config */
 #define BVNC_FEAT_NUM_OSIDS                          8     /* vendor GPU_VIRTUALISATION_NUM_OS */
@@ -130,7 +130,11 @@
 #define BVNC_UNIT_DEFAULTS_2 \
 	{ 0x0700, 1 }, { 0x0358, 11 }, \
 	{ 0x20F8, 1 }, { 0x2010, 0 }, { 0x2100, 0 }, \
-	{ 0x13F8, 7 }
+	{ 0x13F8, 7 }, { 0x1500, 0x80 }, \
+	{ 0x06B0, 0 }, { 0x1780, 0x21 }, { 0x1788, 0x20 }, { 0x178C, 0x20 }
+
+/** TQ_3D clears CR[0x0700] and CR[0x0FA0] (vendor rgxfw_3d_kicktq). */
+#define BVNC_TQ_CLEAR_0700      1
 
 /*
  * MIPS TLB layout, used by boot.S and vectors.S (this directory). The
