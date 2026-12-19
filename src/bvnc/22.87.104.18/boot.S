@@ -126,25 +126,21 @@ _reset:
 	MARK	0xA008
 	/*
 	 * Wired entries 2 and 4: register bank (core banks) and XPU broadcast
-	 * bank, 1 MiB pages, uncached.  No remap needed: the wrapper decodes
-	 * the register bank address itself. This core has a 32-bit physical
-	 * bus, so the banks are mapped at their physical address
-	 * (``reg_base`` in the boot data, offset 8) and the host configures
-	 * the wrapper with that base, as the vendor driver does.
+	 * bank, 1 MiB pages, uncached.  Identity-mapped to FW_REGS_VA /
+	 * FW_BCAST_VA: mainline Linux pvr_fw_mips.c configures
+	 * ROGUE_CR_MIPS_WRAPPER_CONFIG with ROGUE_MIPSFW_REGISTERS_VIRTUAL_BASE
+	 * (0xCF800000), so the wrapper decodes that physical bus address
+	 * directly rather than reg_base (0x13000000).
 	 */
-	lw	$24, 8($25)		/* reg_base low word */
 	li	$26, 0x001FE000
 	mtc0	$26, $5, 0		/* PageMask = 1 MiB */
 	li	$8, TLB_WIRED_REGS
 	mtc0	$8, $0, 0
 	li	$26, FW_REGS_VA
 	mtc0	$26, $10, 0
-	srl	$26, $24, 6		/* PFN of reg_base, in EntryLo position */
-	ori	$27, $26, (2 << 3) | 7
-	mtc0	$27, $2, 0
-	li	$27, 0x100000 >> 6	/* PFN step of the odd 1 MiB page */
-	addu	$26, $26, $27
-	ori	$26, $26, (2 << 3) | 7
+	li	$26, ((FW_REGS_VA >> 12) << 6) | (2 << 3) | 7
+	mtc0	$26, $2, 0
+	li	$26, (((FW_REGS_VA + 0x100000) >> 12) << 6) | (2 << 3) | 7
 	mtc0	$26, $3, 0
 	ehb
 	tlbwi
@@ -153,14 +149,9 @@ _reset:
 	mtc0	$8, $0, 0
 	li	$26, FW_BCAST_VA
 	mtc0	$26, $10, 0
-	srl	$26, $24, 6
-	li	$27, (FW_BCAST_VA - FW_REGS_VA) >> 6
-	addu	$26, $26, $27
-	ori	$27, $26, (2 << 3) | 7
-	mtc0	$27, $2, 0
-	li	$27, 0x100000 >> 6
-	addu	$26, $26, $27
-	ori	$26, $26, (2 << 3) | 7
+	li	$26, ((FW_BCAST_VA >> 12) << 6) | (2 << 3) | 7
+	mtc0	$26, $2, 0
+	li	$26, (((FW_BCAST_VA + 0x100000) >> 12) << 6) | (2 << 3) | 7
 	mtc0	$26, $3, 0
 	ehb
 	tlbwi
