@@ -14,6 +14,7 @@ experimental.
 | **BXE-2-32** | `36.29.52.182` | SpacemiT K1 | runs on the board (status below) |
 | **BXM-4-64** | `36.56.104.183` | SpacemiT K3 | builds (boot, exception code and GPU unit initialisation written from its specification); not run on a K3 yet |
 | **GE8100** | `22.49.21.16` | MediaTek MT6739 (K-Touch i9) | runs on the board: probe, Vulkan compute and copy jobs, runtime PM suspend/resume (Mesa device info in `patchs/patchs-mesa/patchs-i9-ge8100`, kernel patches in `patchs/patchs-linux/patchs-enable-i9-ge8100`) |
+| **GE8320** | `22.87.104.18` | MediaTek MT6765 (Redmi 9A) | builds (Series8XE BVNC port: feature set from the vendor DDK 1.10ED5101882 hardware reference under waiver, GE8100 baseline for the unit-init tables; not run on the MT6765 yet) |
 
 ## Status (BXE-2-32, K1)
 
