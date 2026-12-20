@@ -9,7 +9,7 @@ PowerVR GE8100 (Rogue Series8XE, BVNC `22.49.21.16`) on top of the
 
 | Folder | Commits | Purpose |
 |---|---|---|
-| [01-pvr-ge8100](01-pvr-ge8100/README.md) | 3 | List GE8100 as experimental (with its firmware file), support MIPS firmware on a 32-bit physical bus, accept simple parameter format version 1 |
+| [01-pvr-ge8100](01-pvr-ge8100/README.md) | 4 | List GE8100 as experimental (with its firmware file), support MIPS firmware on a 32-bit physical bus, accept simple parameter format version 1, use a 1x1 macrotile for parameter format v1 |
 
 ## Apply
 

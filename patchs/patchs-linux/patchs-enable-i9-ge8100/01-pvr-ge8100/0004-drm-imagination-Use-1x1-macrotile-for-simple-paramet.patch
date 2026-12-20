@@ -1,0 +1,73 @@
+From 3ae0e4eb6fbffa9af567ca2de7ffd57380eb16d4 Mon Sep 17 00:00:00 2001
+From: Pierre-Hugues Husson <phh@phh.me>
+Date: Sun, 20 Dec 2026 22:02:00 +0100
+Subject: [PATCH] drm/imagination: Use 1x1 macrotile for simple parameter format
+ v1
+
+Per Mesa's rogue_get_num_macrotiles_xy(), simple_parameter_format_version
+== 1 (GE8100, GE8300, GE8320) uses a single 1x1 macrotile covering the
+entire render target instead of 4x4. Previously mtile_x[0]/mtile_y[0]
+were computed with DIV_ROUND_UP(num_tiles, 8) * 2, clipping every render
+target to its top-left macrotile.
+
+Verified on K-Touch i9 (MT6739) with CI-built rogue_22.49.21.16_v1.fw:
+testGpuFwVulkan went from 0/20 to 20/20 runnable render tests passing
+(48/49 overall; the sole failure is the known Mesa pvr second-resubmit
+external subpass dependency bug).
+
+Signed-off-by: Pierre-Hugues Husson <phh@phh.me>
+---
+ drivers/gpu/drm/imagination/pvr_hwrt.c | 39 ++++++++++++++++++--------
+ 1 file changed, 27 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/gpu/drm/imagination/pvr_hwrt.c b/drivers/gpu/drm/imagination/pvr_hwrt.c
+--- a/drivers/gpu/drm/imagination/pvr_hwrt.c
++++ b/drivers/gpu/drm/imagination/pvr_hwrt.c
+@@ -257,18 +257,33 @@
+ 		if (WARN_ON(parameter_format != 1 && parameter_format != 2))
+ 			return -EINVAL;
+ 
+-		/*
+-		 * Set up 16 macrotiles with a multiple of 2x2 tiles per macrotile, which is
+-		 * aligned to a tile group.
+-		 */
+-		info.mtile_x[0] = DIV_ROUND_UP(info.num_tiles_x, 8) * 2;
+-		info.mtile_y[0] = DIV_ROUND_UP(info.num_tiles_y, 8) * 2;
+-		info.mtile_x[1] = 0;
+-		info.mtile_y[1] = 0;
+-		info.mtile_x[2] = 0;
+-		info.mtile_y[2] = 0;
+-		info.tile_max_x = round_up(info.num_tiles_x, 2) - 1;
+-		info.tile_max_y = round_up(info.num_tiles_y, 2) - 1;
++		if (parameter_format == 1) {
++			/*
++			 * Simple parameter format v1 uses a single 1x1
++			 * macrotile covering the entire render target.
++			 */
++			info.mtile_x[0] = info.num_tiles_x;
++			info.mtile_y[0] = info.num_tiles_y;
++			info.mtile_x[1] = 0;
++			info.mtile_y[1] = 0;
++			info.mtile_x[2] = 0;
++			info.mtile_y[2] = 0;
++			info.tile_max_x = info.num_tiles_x - 1;
++			info.tile_max_y = info.num_tiles_y - 1;
++		} else {
++			/*
++			 * Set up 16 macrotiles with a multiple of 2x2 tiles per macrotile, which is
++			 * aligned to a tile group.
++			 */
++			info.mtile_x[0] = DIV_ROUND_UP(info.num_tiles_x, 8) * 2;
++			info.mtile_y[0] = DIV_ROUND_UP(info.num_tiles_y, 8) * 2;
++			info.mtile_x[1] = 0;
++			info.mtile_y[1] = 0;
++			info.mtile_x[2] = 0;
++			info.mtile_y[2] = 0;
++			info.tile_max_x = round_up(info.num_tiles_x, 2) - 1;
++			info.tile_max_y = round_up(info.num_tiles_y, 2) - 1;
++		}
+ 	} else {
+ 		/* Set up 16 macrotiles with a multiple of 4x4 tiles per macrotile. */
+ 		info.mtile_x[0] = round_up(DIV_ROUND_UP(info.num_tiles_x, 4), 4);
+-- 
+2.53.0
