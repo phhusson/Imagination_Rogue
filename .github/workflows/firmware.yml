@@ -62,3 +62,30 @@ jobs:
             build/free_rogue_${{ matrix.bvnc }}_v1.1.fw
             build/rogue_${{ matrix.bvnc }}_v1.fw
           if-no-files-found: error
+
+  release:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download built firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish rolling latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Firmware
+          body: Automated build from `${{ github.sha }}`.
+          prerelease: true
+          make_latest: "true"
+          files: |
+            dist/rogue_22.49.21.16_v1.fw
+            dist/free_rogue_22.49.21.16_v1.1.fw
+            dist/rogue_22.87.104.18_v1.fw
+            dist/free_rogue_22.87.104.18_v1.1.fw
