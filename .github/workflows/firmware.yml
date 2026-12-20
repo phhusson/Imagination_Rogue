@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: firmware
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tools/**"
+      - ".github/workflows/firmware.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "tools/**"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        bvnc:
+          - "22.49.21.16"   # GE8100 (MT6739, K-Touch i9)
+          - "22.87.104.18"  # GE8320 (MT6765, Redmi 9A)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mipsel GCC 14 cross-toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-14-mipsel-linux-gnu \
+            binutils-mipsel-linux-gnu \
+            make \
+            python3
+
+      - name: Build firmware (${{ matrix.bvnc }})
+        run: |
+          make -C src \
+            BVNC=${{ matrix.bvnc }} \
+            CROSS=/usr/bin/mipsel-linux-gnu- \
+            GCC=/usr/bin/mipsel-linux-gnu-gcc-14
+          cp "build/free_rogue_${{ matrix.bvnc }}_v1.1.fw" \
+             "build/rogue_${{ matrix.bvnc }}_v1.fw"
+          ls -lh build/*.fw
+          sha256sum build/*.fw
+
+      - name: Upload firmware artifact (${{ matrix.bvnc }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: rogue-${{ matrix.bvnc }}
+          path: |
+            build/free_rogue_${{ matrix.bvnc }}_v1.1.fw
+            build/rogue_${{ matrix.bvnc }}_v1.fw
+          if-no-files-found: error
